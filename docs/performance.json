@@ -1,0 +1,14 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "database": "SQLite (local demonstration)",
+  "records_visible_to_doctor": 24,
+  "normal_mean_ms": 27.93,
+  "concurrent_requests": 100,
+  "concurrent_mean_ms": 2115.07,
+  "concurrent_p95_ms": 3345.27,
+  "statuses": {
+    "200": 100
+  },
+  "workload": "Authenticated GET /api/results and GET /api/dashboard, 50 each, one application worker; audit writes enabled"
+}

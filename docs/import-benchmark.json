@@ -1,0 +1,7 @@
+{
+  "documents": 20,
+  "fields": 80,
+  "matched": 80,
+  "accuracy": 1.0,
+  "scope": "Generated standard text PDFs, two supported tests; excludes scanned OCR and clinical documents"
+}

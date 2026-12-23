@@ -1,0 +1,64 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const fs=require('fs');
+(async()=>{
+ const runtime=process.env.SPARTICUZ_MODULE?(await import(process.env.SPARTICUZ_MODULE+'/build/index.js')).default:null;
+ const browser=await chromium.launch({headless:true,executablePath:runtime?await runtime.executablePath():process.env.CHROMIUM_PATH||undefined,args:runtime?runtime.args:['--no-sandbox']});
+ const context=await browser.newContext({viewport:{width:1440,height:1000}});
+ const page=await context.newPage();
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const base=process.env.TEST_URL||'http://127.0.0.1:8000';
+ const password=process.env.DEMO_PASSWORD||'MediCheck-Demo-2026!';
+ async function login(username){
+  await page.getByLabel('Username',{exact:true}).fill(username);
+  await page.getByLabel('Password',{exact:true}).fill(password);
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ }
+ await page.goto(base);await page.getByRole('heading',{name:'Sign in',exact:true}).waitFor();
+ await page.screenshot({path:'docs/login-desktop.png',fullPage:true});
+ await login('doctor');
+ await page.getByRole('heading',{name:'Your clinical overview'}).waitFor();
+ await page.locator('tbody tr').first().waitFor();
+ await page.screenshot({path:'docs/dashboard-desktop.png',fullPage:true});
+ await page.getByRole('button',{name:/Open Jamie Taylor Potassium/}).first().click();
+ await page.getByRole('heading',{name:'Result details'}).waitFor();
+ await page.screenshot({path:'docs/result-desktop.png',fullPage:true});
+ await page.getByRole('button',{name:'Create template draft'}).click();
+ await page.getByText('Template draft created for review.').waitFor();
+ await page.getByRole('button',{name:'Approve exact wording'}).last().click();
+ await page.getByRole('button',{name:'Release result',exact:true}).click();
+ await page.getByRole('button',{name:'Download PDF'}).waitFor();
+ const downloaded=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download PDF'}).click();
+ await (await downloaded).saveAs('docs/browser-report.pdf');
+ await page.getByLabel('Sign out').click();await login('patient');
+ await page.getByRole('heading',{name:'Your health, at a glance'}).waitFor();
+ await page.getByLabel('Language').selectOption('tr');
+ await page.getByRole('heading',{name:'Sağlığınıza genel bakış'}).waitFor();
+ for(const width of [375,768,1440]){
+  await page.setViewportSize({width,height:950});
+  await page.screenshot({path:'docs/patient-'+width+'.png',fullPage:true});
+  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
+  if(overflow)errors.push('Page overflow at '+width);
+ }
+ await page.reload();await page.getByRole('heading',{name:'Sağlığınıza genel bakış'}).waitFor();
+ await page.getByLabel('Dil').selectOption('en');
+ await page.getByLabel('Sign out').click();await login('lab');
+ await page.getByRole('heading',{name:'From measurement to review'}).waitFor();
+ await page.setViewportSize({width:1440,height:1000});
+ await page.screenshot({path:'docs/lab-desktop.png',fullPage:true});
+ await page.getByLabel('Patient',{exact:true}).selectOption('patient');
+ await page.getByLabel('Value',{exact:true}).fill('4.8');
+ const d=new Date(Date.now()-3600000);await page.getByLabel('Collected',{exact:true}).fill(d.toISOString().slice(0,16));
+ await page.getByRole('button',{name:'Save for doctor review'}).click();
+ await page.getByText('Saved successfully').waitFor();
+ await page.getByLabel('Sign out').click();await login('admin');
+ await page.getByRole('heading',{name:'Connected care starts here'}).waitFor();
+ await page.getByRole('button',{name:'Test catalogue',exact:true}).click();
+ await page.getByRole('heading',{name:'Reference rules with a source'}).waitFor();
+ await page.screenshot({path:'docs/catalogue-desktop.png',fullPage:true});
+ await page.getByRole('button',{name:'Create rule version',exact:true}).first().click();
+ await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');
+ if(await page.getByRole('dialog').count())errors.push('Escape did not close dialog');
+ fs.writeFileSync('docs/browser-results.json',JSON.stringify({passed:!errors.length,errors,widths:[375,768,1440],checks:['login','doctor draft approval and release','PDF download','patient release visibility','Turkish preference survives reload','laboratory intake','admin catalogue','modal escape','horizontal overflow']},null,2));
+ await browser.close();if(errors.length)throw Error(errors.join('; '));console.log('Browser checks passed');
+})().catch(e=>{console.error(e);process.exit(1)});

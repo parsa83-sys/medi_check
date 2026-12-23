@@ -1,0 +1,10 @@
+fastapi==0.141.1
+uvicorn==0.52.1
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
+PyJWT==2.13.0
+httpx[socks]==0.28.1
+cryptography==50.0.0
+python-multipart==0.0.32
+pypdf==6.21.4
+reportlab==4.4.10
